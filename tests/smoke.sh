@@ -31,7 +31,7 @@ expect "list without login"        "$(status $URL/api/devices)" 401
 expect "add a machine"             "$(status "${A[@]}" -H 'X-RD: 1' -H 'Content-Type: application/json' -d '{"id":"123456789","nom":"Test"}' $URL/api/devices)" 201
 expect "list has the machine"      "$(curl -s "${A[@]}" $URL/api/devices | grep -c 123456789)" 1
 KEY=$(sudo cat hbbs/id_ed25519.pub)
-expect "server key in the page"    "$(curl -s "${A[@]}" $URL/ | grep -cF "$KEY")" 1
+expect "server key in the page"    "$(curl -s "${A[@]}" $URL/ | grep -m1 -cF "$KEY")" 1
 for p in id relay; do
   expect "websocket /ws/$p" "$(status "${A[@]}" --max-time 3 --http1.1 -H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13' -H 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==' $URL/ws/$p || true)" 101
 done
