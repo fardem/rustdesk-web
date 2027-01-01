@@ -3,6 +3,13 @@
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- The example compose file joins the network of the reverse proxy, which reaches the web client as `rustdesk-web:80`. Port
+  8080 is only needed for a proxy on another machine.
+
 ## [0.1.0] – 2027-01-01
 
 First public version. Compared with

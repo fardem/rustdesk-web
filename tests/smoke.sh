@@ -6,15 +6,15 @@ IMAGE=$1
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 DIR=$(mktemp -d); cd "$DIR"
 sed -e "s|image: fardem/rustdesk-web:.*|image: $IMAGE|" -e 's|CHANGE_ME|test-pa$$word|' "$ROOT/docker-compose.example.yml" > docker-compose.yml
-aufraeumen() { rc=$?; [ $rc = 0 ] || docker compose logs --tail 40; docker compose down -v >/dev/null 2>&1; exit $rc; }
+aufraeumen() { rc=$?; [ $rc = 0 ] || docker compose logs --tail 40; docker compose down -v >/dev/null 2>&1; [ -z "${NETZ:-}" ] || docker network rm npm_external-net >/dev/null; exit $rc; }
 trap aufraeumen EXIT
 URL=http://127.0.0.1:8080
 status() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
 expect() { [ "$2" = "$3" ] && echo "ok    $1" || { echo "FAIL  $1: got '$2', expected '$3'"; exit 1; }; }
 
-# The variant for a proxy network in the comments has to be valid too
-sed -E 's/^( *)# (networks:|  - default|  - proxy|  proxy:|    external:|    # Name|    name:)/\1\2/' docker-compose.yml > proxy.yml
-docker compose -f proxy.yml config -q && echo "ok    proxy variant of the compose file"
+# The example joins the network of a proxy, and this is the variant with an open port
+docker network inspect npm_external-net >/dev/null 2>&1 || { docker network create npm_external-net >/dev/null; NETZ=1; }
+sed -i -E 's/^    # (ports:)$/    \1/; s/^    # (  - "8080:80")$/    \1/' docker-compose.yml
 
 # The compact example in the guides has to be the same setup as the example file
 mkdir guide
@@ -41,6 +41,7 @@ expect "add a machine"             "$(status "${A[@]}" -H 'X-RD: 1' -H 'Content-
 expect "list has the machine"      "$(curl -s "${A[@]}" $URL/api/devices | grep -c 123456789)" 1
 KEY=$(sudo cat hbbs/id_ed25519.pub)
 expect "server key in the page"    "$(curl -s "${A[@]}" $URL/ | grep -m1 -cF "$KEY")" 1
+expect "reachable by name for the proxy" "$(docker run --rm --network npm_external-net --entrypoint wget "$IMAGE" -qSO- http://rustdesk-web/healthz 2>&1 | grep -c '204 No Content')" 1
 for p in id relay; do
   expect "websocket /ws/$p" "$(status "${A[@]}" --max-time 3 --http1.1 -H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13' -H 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==' $URL/ws/$p || true)" 101
 done

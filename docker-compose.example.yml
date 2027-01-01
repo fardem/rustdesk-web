@@ -1,17 +1,17 @@
 # Example for docker-compose.yml: RustDesk server (free edition) with web client
-#   hbbs = finds the machines, hbbr = relay, rustdesk-web = access from the browser
+#   hbbs = finds the computers, hbbr = relay, rustdesk-web = access from the browser
 #
-# Before the first start: set WEB_DOMAIN and WEB_PASSWORD below. Then:
+# Change before the first start: WEB_DOMAIN, WEB_PASSWORD and the network name at the end. Then:
 #   docker compose up -d hbbs        creates the server key in ./hbbs
 #   docker compose up -d             a few seconds later: starts everything
 #
-# Router: forward 21115/tcp, 21116/tcp, 21116/udp and 21117/tcp to this host.
-# Never delete ./hbbs, it holds the server key (id_ed25519).
+# Router -> this host: 21115 TCP, 21116 TCP and UDP, 21117 TCP
+# IMPORTANT: never delete ./hbbs, it holds the server key (id_ed25519).
 name: rustdesk
 
 services:
   hbbs:
-    container_name: rustdesk-hbbs
+    container_name: rustdesk-signal-server
     image: rustdesk/rustdesk-server:1.1.16
     # Do not add -r here: connections from the browser would fail
     command: hbbs -k _
@@ -21,10 +21,12 @@ services:
       - "21116:21116/udp"
     volumes:
       - ./hbbs:/root
+    networks:
+      - npm-net
     restart: unless-stopped
 
   hbbr:
-    container_name: rustdesk-hbbr
+    container_name: rustdesk-relay-server
     image: rustdesk/rustdesk-server:1.1.16
     command: hbbr -k _
     ports:
@@ -32,15 +34,16 @@ services:
     volumes:
       # ./hbbs on purpose: both need the same key
       - ./hbbs:/root
+    networks:
+      - npm-net
     depends_on:
       - hbbs
     restart: unless-stopped
 
+  # Target in Nginx Proxy Manager: http, rustdesk-web, port 80
   rustdesk-web:
     container_name: rustdesk-web
     image: fardem/rustdesk-web:0.1.0
-    # To build it yourself instead of pulling the image:
-    # build: ./rustdesk-web
     environment:
       # Address of the web page, without https://
       - WEB_DOMAIN=rustdesk.example.com
@@ -49,25 +52,22 @@ services:
       - WEB_PASSWORD=CHANGE_ME
       # Optional: RustDesk ID that is filled in on the start page
       - DEFAULT_PEER_ID=
-    ports:
-      # Target for your reverse proxy. The page needs HTTPS, do not open this port in the router.
-      - "8080:80"
+    # Only if the proxy runs on another machine: open a port, target http://<docker-host>:8080
+    # ports:
+    #   - "8080:80"
     volumes:
       - ./hbbs/id_ed25519.pub:/run/rustdesk/id_ed25519.pub:ro
       # Machine list of the start page (names, favorites), without passwords
       - ./web-data:/data
+    networks:
+      - npm-net
     depends_on:
       - hbbs
       - hbbr
     restart: unless-stopped
-    # Reverse proxy in Docker on this host (Nginx Proxy Manager, NPMplus, Traefik): remove "# " here and at the
-    # "networks:" block below, then forward to http://rustdesk-web:80. "ports: 8080:80" above can go then.
-    # networks:
-    #   - default
-    #   - proxy
 
-# networks:
-#   proxy:
-#     external: true
-#     # Name of the network of your proxy, see: docker network ls
-#     name: npm_default
+networks:
+  # Existing network of your Nginx Proxy Manager. Enter its real name, see: docker network ls
+  npm-net:
+    external: true
+    name: npm_external-net

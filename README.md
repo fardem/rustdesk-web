@@ -59,7 +59,7 @@ The whole setup at a glance. To install it, follow the steps below; the file the
 name: rustdesk
 services:
   hbbs:
-    container_name: rustdesk-hbbs
+    container_name: rustdesk-signal-server
     image: rustdesk/rustdesk-server:1.1.16
     command: hbbs -k _
     ports:
@@ -68,16 +68,18 @@ services:
       - "21116:21116/udp"
     volumes:
       - ./hbbs:/root
+    networks: [npm-net]
     restart: unless-stopped
 
   hbbr:
-    container_name: rustdesk-hbbr
+    container_name: rustdesk-relay-server
     image: rustdesk/rustdesk-server:1.1.16
     command: hbbr -k _
     ports:
       - "21117:21117"
     volumes:
       - ./hbbs:/root          # same folder as hbbs: both need the same key
+    networks: [npm-net]
     depends_on: [hbbs]
     restart: unless-stopped
 
@@ -89,13 +91,17 @@ services:
       - WEB_USER=admin
       - WEB_PASSWORD=CHANGE_ME
       - DEFAULT_PEER_ID=
-    ports:
-      - "8080:80"             # target for the reverse proxy
     volumes:
       - ./hbbs/id_ed25519.pub:/run/rustdesk/id_ed25519.pub:ro
       - ./web-data:/data      # machine list of the start page
+    networks: [npm-net]
     depends_on: [hbbs, hbbr]
     restart: unless-stopped
+
+networks:
+  npm-net:
+    external: true
+    name: npm_external-net   # network of your proxy, see: docker network ls
 ```
 
 ## Requirements
@@ -129,7 +135,7 @@ cp docker-compose.example.yml docker-compose.yml
 sed -i 's|image: fardem/rustdesk-web:.*|build: ./rustdesk-web|' docker-compose.yml
 ```
 
-### 2. Set domain and password
+### 2. Set domain, password and network
 
 Open `docker-compose.yml` and change these lines at `rustdesk-web`:
 
@@ -138,6 +144,23 @@ Open `docker-compose.yml` and change these lines at `rustdesk-web`:
       - WEB_USER=admin
       - WEB_PASSWORD=CHANGE_ME
 ```
+
+The containers join the Docker network of your reverse proxy, so the proxy reaches the web client by its name. Look up the
+name of that network and enter it at the end of the file:
+
+```bash
+docker network ls
+```
+
+```yaml
+networks:
+  npm-net:
+    external: true
+    name: npm_external-net
+```
+
+If the proxy runs on another machine, create the network once with `docker network create npm_external-net` and remove the
+`# ` in front of the two `ports` lines at `rustdesk-web`.
 
 ### 3. Start the containers
 
@@ -178,14 +201,13 @@ The proxy only handles the web page. Create a new *Proxy Host*:
 |---|---|---|
 | Details | Domain Names | your domain from `WEB_DOMAIN` |
 | Details | Scheme | `http` |
-| Details | Forward Hostname / IP | IP address of the Docker host |
-| Details | Forward Port | `8080` |
+| Details | Forward Hostname / IP | `rustdesk-web` (proxy on another machine: IP address of the Docker host) |
+| Details | Forward Port | `80` (proxy on another machine: `8080`) |
 | Details | Websockets Support | **on**, otherwise the page opens but no connection is made |
 | SSL | SSL Certificate | request a new one or choose an existing one |
 | SSL | Force SSL | **on** |
 
-NPMplus works the same way. Traefik, Caddy and a shared Docker network without port 8080: see
-[other reverse proxies](#other-reverse-proxies).
+NPMplus works the same way. Traefik and Caddy: see [other reverse proxies](#other-reverse-proxies).
 
 ### 6. Connect your computers
 
@@ -216,10 +238,10 @@ The proxy has to pass on **WebSockets** and the header `X-Real-IP`. The proxies 
 
 | Where the proxy runs | Forward to |
 |---|---|
-| anywhere in your network | `http://<docker-host>:8080` |
-| in Docker on the same host, in a shared network | `http://rustdesk-web:80` (the lines are prepared as comments in the compose file) |
+| in Docker on the same host, in the same network | `http://rustdesk-web:80` |
+| on another machine | `http://<docker-host>:8080`, with the `ports` lines in the compose file |
 
-**Traefik:** put `rustdesk-web` into the network of Traefik and add labels. The names `websecure` and `letsencrypt` depend on
+**Traefik:** enter the network of Traefik at the end of the compose file and add labels. The names `websecure` and `letsencrypt` depend on
 your Traefik. This example has not been tested.
 
 ```yaml
@@ -235,7 +257,7 @@ your Traefik. This example has not been tested.
 
 ```
 rustdesk.example.com {
-	reverse_proxy <docker-host>:8080 {
+	reverse_proxy rustdesk-web:80 {
 		header_up X-Real-IP {remote_host}
 	}
 }
