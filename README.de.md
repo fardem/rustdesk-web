@@ -51,6 +51,53 @@ Alle drei gehören zusammen: Ohne `hbbs` wird kein Rechner gefunden, ohne `hbbr`
 `hbbr` teilen sich den Ordner `./hbbs`, weil beide denselben Schlüssel brauchen. Sie sind der offizielle, kostenlose
 RustDesk-Server; nur der Webclient stammt aus diesem Projekt.
 
+## docker-compose.yml
+
+Der ganze Aufbau auf einen Blick. Zum Einrichten folge den Schritten darunter; die Datei, die dort geladen wird, ist dieselbe mit mehr Kommentaren.
+
+```yaml
+name: rustdesk
+services:
+  hbbs:
+    container_name: rustdesk-hbbs
+    image: rustdesk/rustdesk-server:1.1.16
+    command: hbbs -k _
+    ports:
+      - "21115:21115"
+      - "21116:21116"
+      - "21116:21116/udp"
+    volumes:
+      - ./hbbs:/root
+    restart: unless-stopped
+
+  hbbr:
+    container_name: rustdesk-hbbr
+    image: rustdesk/rustdesk-server:1.1.16
+    command: hbbr -k _
+    ports:
+      - "21117:21117"
+    volumes:
+      - ./hbbs:/root          # derselbe Ordner wie hbbs: beide brauchen denselben Schlüssel
+    depends_on: [hbbs]
+    restart: unless-stopped
+
+  rustdesk-web:
+    container_name: rustdesk-web
+    image: fardem/rustdesk-web:0.1.0
+    environment:
+      - WEB_DOMAIN=rustdesk.example.com
+      - WEB_USER=admin
+      - WEB_PASSWORD=CHANGE_ME
+      - DEFAULT_PEER_ID=
+    ports:
+      - "8080:80"             # Ziel für den Reverse Proxy
+    volumes:
+      - ./hbbs/id_ed25519.pub:/run/rustdesk/id_ed25519.pub:ro
+      - ./web-data:/data      # Rechnerliste der Startseite
+    depends_on: [hbbs, hbbr]
+    restart: unless-stopped
+```
+
 ## Voraussetzungen
 
 - Ein Docker-Host mit Compose-Plugin, `amd64` oder `arm64`

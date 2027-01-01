@@ -51,6 +51,53 @@ All three belong together: without `hbbs` no computer is found, without `hbbr` t
 share the folder `./hbbs`, because both need the same key. They are the official, free RustDesk server; only the web client
 comes from this project.
 
+## docker-compose.yml
+
+The whole setup at a glance. To install it, follow the steps below; the file they download is the same with more comments.
+
+```yaml
+name: rustdesk
+services:
+  hbbs:
+    container_name: rustdesk-hbbs
+    image: rustdesk/rustdesk-server:1.1.16
+    command: hbbs -k _
+    ports:
+      - "21115:21115"
+      - "21116:21116"
+      - "21116:21116/udp"
+    volumes:
+      - ./hbbs:/root
+    restart: unless-stopped
+
+  hbbr:
+    container_name: rustdesk-hbbr
+    image: rustdesk/rustdesk-server:1.1.16
+    command: hbbr -k _
+    ports:
+      - "21117:21117"
+    volumes:
+      - ./hbbs:/root          # same folder as hbbs: both need the same key
+    depends_on: [hbbs]
+    restart: unless-stopped
+
+  rustdesk-web:
+    container_name: rustdesk-web
+    image: fardem/rustdesk-web:0.1.0
+    environment:
+      - WEB_DOMAIN=rustdesk.example.com
+      - WEB_USER=admin
+      - WEB_PASSWORD=CHANGE_ME
+      - DEFAULT_PEER_ID=
+    ports:
+      - "8080:80"             # target for the reverse proxy
+    volumes:
+      - ./hbbs/id_ed25519.pub:/run/rustdesk/id_ed25519.pub:ro
+      - ./web-data:/data      # machine list of the start page
+    depends_on: [hbbs, hbbr]
+    restart: unless-stopped
+```
+
 ## Requirements
 
 - A Docker host with the Compose plugin, `amd64` or `arm64`

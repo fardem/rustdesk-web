@@ -16,6 +16,15 @@ expect() { [ "$2" = "$3" ] && echo "ok    $1" || { echo "FAIL  $1: got '$2', exp
 sed -E 's/^( *)# (networks:|  - default|  - proxy|  proxy:|    external:|    # Name|    name:)/\1\2/' docker-compose.yml > proxy.yml
 docker compose -f proxy.yml config -q && echo "ok    proxy variant of the compose file"
 
+# The compact example in the guides has to be the same setup as the example file
+mkdir guide
+for f in README.md README.de.md DOCKERHUB.md; do
+  awk '/^## docker-compose.yml/ {a=1} a && /^```$/ {exit} a && b {print} a && /^```yaml/ {b=1}' "$ROOT/$f" > guide/docker-compose.yml
+  cp "$ROOT/docker-compose.example.yml" guide/example.yml
+  [ "$(cd guide && docker compose config)" = "$(cd guide && docker compose -f example.yml config)" ] \
+    && echo "ok    compose example in $f" || { echo "FAIL  compose example in $f differs from docker-compose.example.yml"; exit 1; }
+done
+
 docker compose up -d hbbs
 for _ in $(seq 30); do sudo test -s hbbs/id_ed25519.pub && break; sleep 1; done
 docker compose up -d --pull never
