@@ -27,7 +27,7 @@ COPY --from=build /src/html/                       /usr/share/nginx/html/
 COPY --from=build /src/web/index.html.template     /opt/rustdesk-web/index.html.template
 COPY --from=build /src/nginx.conf.template         /opt/rustdesk-web/nginx.conf.template
 COPY --from=build /src/fleet/server.py             /opt/rustdesk-web/rechnerliste.py
-COPY --from=build /src/LICENSE                     /usr/share/licenses/rustdesk-web/MIT-rustdesk-web-selfhosted.txt
+COPY licenses/                                      /usr/share/licenses/rustdesk-web/
 COPY --chmod=755 entrypoint.sh                     /docker-entrypoint.d/40-rustdesk-web.sh
 EXPOSE 80
 HEALTHCHECK --interval=60s --timeout=5s --start-period=10s --retries=3 \

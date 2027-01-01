@@ -35,6 +35,7 @@ expect "server key in the page"    "$(curl -s "${A[@]}" $URL/ | grep -m1 -cF "$K
 for p in id relay; do
   expect "websocket /ws/$p" "$(status "${A[@]}" --max-time 3 --http1.1 -H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13' -H 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==' $URL/ws/$p || true)" 101
 done
+expect "licence texts in the image" "$(docker exec rustdesk-web ls /usr/share/licenses/rustdesk-web | wc -l)" 3
 docker compose up -d --force-recreate --pull never rustdesk-web
 for _ in $(seq 30); do [ "$(status $URL/healthz)" = 204 ] && break; sleep 1; done; sleep 2
 expect "list survives an update"   "$(curl -s "${A[@]}" $URL/api/devices | grep -c 123456789)" 1
