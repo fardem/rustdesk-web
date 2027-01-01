@@ -38,7 +38,7 @@ services:
 
   rustdesk-web:
     container_name: rustdesk-web
-    image: fardem/rustdesk-web:1.0.0
+    image: fardem/rustdesk-web:0.1.0
     # To build it yourself instead of pulling the image:
     # build: ./rustdesk-web
     environment:

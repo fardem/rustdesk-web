@@ -3,7 +3,7 @@
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
-## [1.0.0] – 2027-01-01
+## [0.1.0] – 2027-01-01
 
 First public version. Compared with
 [rustdesk-web-selfhosted](https://github.com/elzuzu/rustdesk-web-selfhosted) at commit `d7e714f`:

@@ -39,52 +39,133 @@ flowchart LR
 
 Der Browser geht immer über das Relay. Die RustDesk-Programme verbinden sich direkt, wenn das Netz es zulässt.
 
+## Die drei Container
+
+| Container | Image | Aufgabe |
+|---|---|---|
+| `hbbs` | `rustdesk/rustdesk-server` | ID-Server. Hier meldet sich jeder Rechner, und hier beginnt jede Verbindung. Er erzeugt den Server-Schlüssel. |
+| `hbbr` | `rustdesk/rustdesk-server` | Relay. Leitet Bild, Ton und Eingaben weiter, wenn sich zwei Seiten nicht direkt erreichen. Der Browser nutzt es immer. |
+| `rustdesk-web` | `fardem/rustdesk-web` | Die Webseite mit Anmeldung und Rechnerliste. Spricht im Docker-Netz mit hbbs und hbbr. |
+
+Alle drei gehören zusammen: Ohne `hbbs` wird kein Rechner gefunden, ohne `hbbr` bekommt der Browser kein Bild. `hbbs` und
+`hbbr` teilen sich den Ordner `./hbbs`, weil beide denselben Schlüssel brauchen. Sie sind der offizielle, kostenlose
+RustDesk-Server; nur der Webclient stammt aus diesem Projekt.
+
 ## Voraussetzungen
 
 - Ein Docker-Host mit Compose-Plugin, `amd64` oder `arm64`
-- Eine Domain, die auf dein Netz zeigt, zum Beispiel `rustdesk.example.com`
-- Ein Reverse Proxy mit Zertifikat, etwa Nginx Proxy Manager, NPMplus, Traefik oder Caddy. **HTTPS ist Pflicht:** Ohne
-  HTTPS sperren Browser die Video-Decoder.
+- Eine Domain, die auf deine öffentliche IP-Adresse zeigt, zum Beispiel `rustdesk.example.com`
+- Ein Router, in dem du Ports freigeben kannst. Ohne eigene öffentliche IPv4-Adresse (CGNAT, DS-Lite) geht die Freigabe nicht.
+- Ein Reverse Proxy mit Zertifikat, etwa Nginx Proxy Manager. **HTTPS ist Pflicht:** Ohne HTTPS sperren Browser die
+  Video-Decoder.
 - Das RustDesk-Programm auf jedem Rechner, den du erreichen willst
 
 ## Installation
 
-1. Beispieldatei herunterladen:
+### 1. Dateien holen
 
-   ```bash
-   mkdir rustdesk && cd rustdesk
-   curl -fsSL -o docker-compose.yml https://raw.githubusercontent.com/fardem/rustdesk-web/main/docker-compose.example.yml
-   ```
+Wähle einen der beiden Wege. Alles danach ist für beide gleich.
 
-2. In `docker-compose.yml` `WEB_DOMAIN` und `WEB_PASSWORD` eintragen.
+**Weg A: fertiges Image von Docker Hub** (empfohlen). Du brauchst nur die Compose-Datei:
 
-3. Zuerst hbbs starten. Es erzeugt den Server-Schlüssel, den der Webclient braucht:
+```bash
+mkdir rustdesk && cd rustdesk
+curl -fsSL -o docker-compose.yml https://raw.githubusercontent.com/fardem/rustdesk-web/main/docker-compose.example.yml
+```
 
-   ```bash
-   docker compose up -d hbbs
-   ```
+**Weg B: Image aus GitHub bauen.** Die zweite Zeile legt deine eigene Compose-Datei an, die dritte stellt sie vom fertigen
+Image auf Selbstbauen um:
 
-   Ein paar Sekunden später den Rest:
+```bash
+git clone https://github.com/fardem/rustdesk-web.git rustdesk && cd rustdesk
+cp docker-compose.example.yml docker-compose.yml
+sed -i 's|image: fardem/rustdesk-web:.*|build: ./rustdesk-web|' docker-compose.yml
+```
 
-   ```bash
-   docker compose up -d
-   ```
+### 2. Domain und Passwort eintragen
 
-4. Im Router diese Ports an den Docker-Host weiterleiten: `21115/tcp`, `21116/tcp`, `21116/udp`, `21117/tcp`.
-   8080, 21118 und 21119 **nicht** weiterleiten.
+In `docker-compose.yml` diese Zeilen bei `rustdesk-web` ändern:
 
-5. Den [Reverse Proxy](#reverse-proxy) einrichten.
+```yaml
+      - WEB_DOMAIN=rustdesk.example.com
+      - WEB_USER=admin
+      - WEB_PASSWORD=CHANGE_ME
+```
 
-6. Im RustDesk-Programm auf deinen Rechnern *Einstellungen → Netzwerk → ID/Relay-Server* öffnen. Als *ID-Server* deine
-   Domain eintragen, als *Key* den Inhalt von `hbbs/id_ed25519.pub`. Nimm auch zu Hause die Domain und nicht die lokale
-   IP-Adresse, denn die Adresse wird auch für das Relay weitergegeben. Unter *Sicherheit* ein permanentes Passwort setzen.
+### 3. Container starten
 
-7. `https://rustdesk.example.com` öffnen, mit `WEB_USER` und `WEB_PASSWORD` anmelden und die ID des Rechners eingeben.
+Beim ersten Mal `hbbs` allein starten. Es erzeugt den Schlüssel, den der Webclient braucht:
+
+```bash
+docker compose up -d hbbs
+```
+
+Ein paar Sekunden später alle drei starten (bei Weg B wird dabei auch das Image gebaut):
+
+```bash
+docker compose up -d
+docker compose ps
+```
+
+### 4. Ports freigeben
+
+**An diesem Schritt scheitert es am häufigsten.** RustDesk läuft nicht über den Reverse Proxy. Die RustDesk-Programme sprechen
+direkt mit `hbbs` und `hbbr`, deshalb müssen diese Ports im Router an den Docker-Host weitergeleitet und in dessen Firewall
+offen sein:
+
+| Port | Protokoll | Container | Wofür | Wenn er fehlt |
+|---|---|---|---|---|
+| 21115 | **TCP** | hbbs | Test der Netzart | Direkte Verbindungen scheitern |
+| 21116 | **TCP** | hbbs | Verbindungsaufbau | Es kommt keine Verbindung zustande |
+| 21116 | **UDP** | hbbs | Rechner melden ihre ID und dass sie online sind | Rechner bleiben offline |
+| 21117 | **TCP** | hbbr | Relay | Keine Verbindung, wenn es direkt nicht geht |
+| 443 | **TCP** | dein Reverse Proxy | Die Webseite | Die Seite ist nicht erreichbar |
+
+- **21116 wird zweimal gebraucht, als TCP und als UDP.** Viele Router legen nur TCP an, dann fehlt eine zweite Regel für UDP.
+- 8080, 21118 und 21119 **nicht** freigeben. Der Webclient nutzt sie nur intern.
+
+### 5. Nginx Proxy Manager einrichten
+
+Der Proxy ist nur für die Webseite zuständig. Lege einen neuen *Proxy Host* an:
+
+| Reiter | Feld | Wert |
+|---|---|---|
+| Details | Domain Names | deine Domain aus `WEB_DOMAIN` |
+| Details | Scheme | `http` |
+| Details | Forward Hostname / IP | IP-Adresse des Docker-Hosts |
+| Details | Forward Port | `8080` |
+| Details | Websockets Support | **an**, sonst geht die Seite auf, aber keine Verbindung |
+| SSL | SSL Certificate | neues anfordern oder vorhandenes wählen |
+| SSL | Force SSL | **an** |
+
+NPMplus geht genauso. Traefik, Caddy und ein gemeinsames Docker-Netz ohne Port 8080: siehe
+[andere Reverse Proxys](#andere-reverse-proxys).
+
+### 6. Rechner verbinden
+
+Den öffentlichen Schlüssel anzeigen:
+
+```bash
+cat hbbs/id_ed25519.pub
+```
+
+Im RustDesk-Programm auf jedem Rechner *Einstellungen → Netzwerk → ID/Relay-Server* öffnen:
+
+- *ID-Server*: deine Domain
+- *Key*: die Ausgabe des Befehls
+- die anderen Felder leer lassen
+
+Nimm auch zu Hause die Domain und nicht die lokale IP-Adresse, denn die Adresse wird auch für das Relay weitergegeben. Danach
+unter *Sicherheit* ein permanentes Passwort setzen. Das Programm sollte jetzt *Bereit* anzeigen.
+
+### 7. Seite öffnen
+
+`https://rustdesk.example.com` öffnen, mit `WEB_USER` und `WEB_PASSWORD` anmelden und die ID des Rechners eingeben.
 
 **Sichere den Ordner `hbbs/` und gib ihn nicht weiter.** Darin liegt der private Server-Schlüssel. Ohne ihn brauchen alle
-Clients einen neuen Key.
+Rechner einen neuen Key.
 
-## Reverse Proxy
+## Andere Reverse Proxys
 
 Der Proxy muss **WebSockets** und den Header `X-Real-IP` durchreichen. Den Header setzen die Proxys unten von selbst.
 
@@ -92,9 +173,6 @@ Der Proxy muss **WebSockets** und den Header `X-Real-IP` durchreichen. Den Heade
 |---|---|
 | irgendwo im Netz | `http://<docker-host>:8080` |
 | in Docker auf demselben Host, in einem gemeinsamen Netz | `http://rustdesk-web:80` (die Zeilen stehen als Kommentar in der Compose-Datei) |
-
-**Nginx Proxy Manager, NPMplus:** neuer *Proxy Host* mit deiner Domain, Schema `http` und dem Ziel aus der Tabelle.
-*Websockets Support* einschalten, unter *SSL* ein Zertifikat wählen und *Force SSL* einschalten.
 
 **Traefik:** `rustdesk-web` in das Netz von Traefik aufnehmen und Labels ergänzen. Die Namen `websecure` und `letsencrypt`
 hängen von deinem Traefik ab. Dieses Beispiel ist nicht getestet.
@@ -142,6 +220,12 @@ In `docker-compose.yml` bei `image:` die neue Version eintragen, dann:
 docker compose pull && docker compose up -d
 ```
 
+Wenn du das Image aus GitHub baust (Weg B):
+
+```bash
+git pull && docker compose up -d --build
+```
+
 Nach einem Neustart des Webclients muss sich jeder Browser einmal neu anmelden.
 
 ## Sicherheit
@@ -158,12 +242,12 @@ Nach einem Neustart des Webclients muss sich jeder Browser einmal neu anmelden.
 | `id_ed25519.pub did not exist yet` im Protokoll | Beim ersten Mal wurde alles auf einmal gestartet. Die Meldung in `docker logs rustdesk-web` nennt die Befehle. |
 | Die Seite geht auf, aber keine Verbindung | *Websockets Support* im Proxy; ob das RustDesk-Programm auf dem Rechner *Bereit* anzeigt |
 | Verbindung ohne Bild | Seite ohne HTTPS geöffnet, oder unter *Sitzung* einen anderen Codec wählen |
-| Verbindung nur im eigenen Netz | Weiterleitung der Ports 21115 bis 21117, und auf allen Rechnern die Domain als ID-Server |
+| Ein Rechner bleibt offline | Port 21116 als **UDP**, Domain und Key im RustDesk-Programm |
+| Verbindung nur im eigenen Netz | Freigabe aller Ports aus [Schritt 4](#4-ports-freigeben), und auf allen Rechnern die Domain als ID-Server |
 
-## Selbst bauen
+## Eine Änderung testen
 
 ```bash
-git clone https://github.com/fardem/rustdesk-web && cd rustdesk-web
 docker build -t rustdesk-web:test rustdesk-web
 tests/smoke.sh rustdesk-web:test
 ```
