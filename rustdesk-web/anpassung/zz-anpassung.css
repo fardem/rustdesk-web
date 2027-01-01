@@ -1,0 +1,116 @@
+/* Messwerte unten links ausblenden. Die Meldung "reconnecting" bleibt sichtbar. */
+.rd-ohne-messwerte #rdhud > span:first-child{display:none}
+.rd-ohne-messwerte #rdhud:not([data-reprise]),.rd-ohne-messwerte #rdhud[data-reprise=""]{visibility:hidden}
+
+/* Messwerte wie im Windows-Client: oben rechts, fangen keine Klicks ab. */
+#rda-werte{position:fixed;inset-block-start:calc(var(--rd-top) + .625rem);inset-inline-end:.625rem;z-index:8;pointer-events:none;
+  display:grid;grid-template-columns:auto auto;gap:.15rem .75rem;margin:0;padding:.5rem .75rem;border-radius:.5rem;
+  background:oklch(.2 .012 265/.72);color:#fff;font:500 .75rem/1.35 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-variant-numeric:tabular-nums}
+#rda-werte[hidden]{display:none}
+#rda-werte dt{color:oklch(.84 .01 265);text-align:end}
+#rda-werte dd{margin:0;min-inline-size:5.5rem}
+.rda-zeile{padding-inline:0!important;margin-block-end:.5rem}
+
+/* Die Leiste braucht rund 1300 px. Darunter brach sie um und die letzten Knöpfe lagen außerhalb: dann nur Symbole. */
+body.rd-console #rdbar:not(.replie){flex-wrap:nowrap}
+@media (max-width:1340px){
+  body.rd-console #rdbar:not(.replie) :is(.rdtool,.rdfilesbtn,.rdclavier):not([data-rd="plein"]) .rdlbl{position:absolute;inline-size:1px;block-size:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+}
+@media (max-width:860px){
+  body.rd-console #rdbar:not(.replie){gap:.15rem;overflow-x:auto;justify-content:flex-start;scrollbar-width:none}
+  body.rd-console #rdbar:not(.replie) .rdlbl{position:absolute;inline-size:1px;block-size:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  body.rd-console #rdbar:not(.replie) button{flex:none;padding-inline:.6rem}
+  body.rd-console #rdbar .rdpair{display:none!important}
+}
+@media (max-width:480px) and (pointer:fine){body.rd-console #rdbar:not(.replie){gap:0}body.rd-console #rdbar:not(.replie) button{padding-inline:.375rem}}
+
+/* --------------------------------------------------- Vollbild wie im Windows-Client
+   Die Leiste liegt über dem Bild. Eingeklappt bleibt nur eine Lasche am oberen Rand; sie sitzt neben der
+   Mitte, weil Chrome dort im Vollbild seinen eigenen Knopf zum Beenden einblendet. */
+body.rd-console:not(.rda-voll) #rdbar [data-rd="heften"]{display:none!important}
+body.rd-console.rda-voll #rdbar:not(.replie){inset-inline:50% auto;translate:-50% 0;inline-size:max-content;max-inline-size:100vw;
+  border:1px solid var(--rd-border);border-block-start:0;border-radius:0 0 .875rem .875rem;box-shadow:var(--rd-shadow-pop);gap:.25rem}
+body.rd-console.rda-voll #rdbar:not(.replie) .rdfilesbtn{margin-inline-start:0}
+body.rd-console.rda-voll #rdbar [data-rd="heften"]{inline-size:2rem;padding:0!important}
+body.rd-console.rda-voll #rdbar [data-rd="heften"] .rdlbl{position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+body.rd-console.rda-voll #rdbar:not(.replie) [data-rd="heften"][aria-pressed="true"]{background:var(--rd-accent);color:var(--rd-on-accent)}
+body.rd-console.rda-voll #rdbar.replie{inset-inline:var(--rda-lasche,62%) auto;translate:-50% 0;opacity:1}
+body.rd-console.rda-voll #rdbar.replie .rdhandle{inline-size:3.5rem;block-size:1.375rem;min-block-size:0;border:1px solid oklch(1 0 0/.35);border-block-start:0;
+  border-radius:0 0 .625rem .625rem;background:oklch(.2 .012 265/.72);box-shadow:0 1px 4px oklch(0 0 0/.4);touch-action:none}
+body.rd-console.rda-voll #rdbar.replie .rdhandle:hover{background:oklch(.3 .014 265/.95)}
+body.rd-console.rda-voll #rdbar .rdhandle{font-size:0!important}
+body.rd-console.rda-voll #rdbar .rdhandle::after{content:"";inline-size:.5rem;block-size:.5rem;margin:0 auto;display:block;border:solid currentColor;border-width:0 2px 2px 0;rotate:45deg;translate:0 -2px}
+body.rd-console.rda-voll #rdbar:not(.replie) .rdhandle::after{rotate:225deg;translate:0 2px}
+body.rd-console.rda-voll :is(#rddrawer,#rdfiles){inset-block-start:var(--rd-bar-h);box-shadow:var(--rd-shadow-pop)}
+@media (pointer:coarse){body.rd-console.rda-voll #rdbar.replie .rdhandle{inline-size:4.5rem;block-size:2rem}}
+@media (max-width:719px){body.rd-console.rda-voll #rddrawer{inset-block-start:auto}}
+
+/* ---------------------------------------------- Startseite mit Rechner-Übersicht */
+#app.rdu-an>#connect{max-inline-size:60rem;margin-block-start:clamp(1rem,5dvh,3rem);padding:1.25rem 1.5rem}
+#app.rdu-an>#connect #rd-entete{margin-block-end:1rem}
+#app.rdu-an>#connect :is(#rd-recents,tr:has(#rd-recents)){display:none!important}
+#app.rdu-an>#connect #rd-pied{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem 1.5rem;margin-block-start:.9rem;padding-block-start:.8rem}
+#app.rdu-an>#connect #rd-pied #rd-serveur{display:flex;align-items:center;gap:.35rem;margin:0;margin-inline-start:auto}
+#app.rdu-an>#connect #rd-pied #rd-langue{margin-inline-start:.75rem}
+#app.rdu-an>#connect tr{margin-block-end:0}
+@media (min-width:560px){
+  #app.rdu-an>#connect tbody{display:grid!important;grid-template-columns:minmax(0,24rem) auto;justify-content:start;align-items:end;gap:.75rem}
+  #app.rdu-an>#connect td>button{inline-size:auto;min-inline-size:8rem;margin:0}
+}
+#app>#rduebersicht{box-sizing:border-box;max-inline-size:60rem;margin:1rem auto 2rem;padding:0 .25rem;color:var(--lg-text);text-align:start;
+  font:400 .9375rem/1.4 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+#app>#rduebersicht[hidden]{display:none}
+#rduebersicht .rdu-leiste{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;margin-block-end:1rem;border-block-end:1px solid var(--lg-border)}
+#rduebersicht .rdu-tabs{display:flex;gap:.25rem;margin-inline-end:auto}
+#rduebersicht button{font-family:inherit}
+#rduebersicht .rdu-symbol{inline-size:1.25rem;block-size:1.25rem;fill:currentColor;flex:none}
+#rduebersicht .rdu-tab{display:inline-flex;align-items:center;gap:.45rem;margin:0;padding:.7rem .8rem;border:0;border-block-end:2px solid transparent;margin-block-end:-1px;
+  background:none;color:var(--lg-text-2);font-size:.875rem;font-weight:600;cursor:pointer}
+#rduebersicht .rdu-tab:hover{color:var(--lg-text)}
+#rduebersicht .rdu-tab[aria-selected="true"]{color:var(--lg-text);border-block-end-color:var(--lg-focus)}
+#rduebersicht .rdu-suche{box-sizing:border-box;inline-size:14rem;min-inline-size:0;block-size:2.25rem;margin:0;padding:0 .75rem;border:1px solid var(--lg-border-strong);border-radius:.625rem;
+  background:var(--lg-field);color:var(--lg-text);font:inherit;font-size:.875rem}
+#rduebersicht .rdu-plus{inline-size:2.25rem;block-size:2.25rem;margin:0;padding:0;border:1px solid var(--lg-border);border-radius:.625rem;background:var(--lg-field-2);color:var(--lg-text);font-size:1.25rem;line-height:1;cursor:pointer}
+#rduebersicht .rdu-raster{display:grid;grid-template-columns:repeat(auto-fill,minmax(13rem,1fr));gap:.875rem;margin:0;padding:0;list-style:none}
+#rduebersicht .rdu-leer{grid-column:1/-1;padding:2rem 0;color:var(--lg-text-2);text-align:center}
+#rduebersicht .rdu-hinweis{margin:1rem 0 0;color:var(--lg-text-2);font-size:.8125rem}
+.rdu-kachel{min-inline-size:0;overflow:hidden;border:1px solid var(--lg-border);border-radius:1rem;background:var(--lg-field);cursor:pointer;user-select:none;-webkit-user-select:none;
+  transition:border-color .14s;touch-action:manipulation}
+.rdu-kachel:hover{border-color:var(--lg-border-strong)}
+.rdu-kopf{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.5rem;block-size:6.5rem;padding:0 .75rem;
+  background:oklch(.5 .09 var(--rdu-h,265));color:#fff}
+.rdu-os{inline-size:3rem;block-size:3rem;fill:currentColor}
+.rdu-konto{max-inline-size:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.75rem}
+.rdu-konto:empty{display:none}
+.rdu-stern{position:absolute;inset-block-start:.35rem;inset-inline-end:.35rem;display:grid;place-items:center;inline-size:2rem;block-size:2rem;margin:0;padding:0;border:0;border-radius:.5rem;
+  background:transparent;color:#fff;cursor:pointer}
+.rdu-stern .rdu-symbol{fill:none!important;stroke:currentColor;stroke-width:1.75}
+.rdu-stern[aria-pressed="true"]{color:oklch(.88 .16 90)}
+.rdu-stern[aria-pressed="true"] .rdu-symbol{fill:currentColor!important}
+.rdu-stern:hover{background:oklch(0 0 0/.2)}
+.rdu-schluessel{position:absolute;inset-block-start:.7rem;inset-inline-start:.7rem;line-height:0}
+#rduebersicht .rdu-schluessel .rdu-symbol{inline-size:1rem;block-size:1rem}
+.rdu-fuss{display:flex;align-items:center;gap:.6rem;padding:.6rem .35rem .6rem .85rem}
+.rdu-punkt{flex:none;inline-size:.625rem;block-size:.625rem;border-radius:50%;background:oklch(.6 .01 265)}
+[data-etat="en_ligne"] .rdu-punkt{background:oklch(.75 .17 155);box-shadow:0 0 0 3px oklch(.75 .17 155/.25)}
+[data-etat="hors_ligne"] .rdu-punkt{background:oklch(.72 .16 55)}
+.rdu-text{display:grid;flex:1 1 auto;min-inline-size:0}
+.rdu-text>*{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rdu-name{font-weight:600}
+.rdu-zustand{color:var(--lg-text-2);font-size:.75rem;font-variant-numeric:tabular-nums}
+.rdu-mehr{flex:none;inline-size:2rem;block-size:2rem;margin:0;padding:0;border:0;border-radius:.5rem;background:transparent;color:var(--lg-text-2);font-size:1.25rem;line-height:1;cursor:pointer}
+.rdu-mehr:hover{background:var(--lg-field-2);color:var(--lg-text)}
+#rduebersicht :is(button,input,.rdu-kachel):focus-visible,.rdu-menue button:focus-visible{outline:2px solid var(--lg-focus,#8ab4ff);outline-offset:2px}
+.rdu-menue{position:fixed;z-index:50;display:grid;min-inline-size:11rem;padding:.35rem;border:1px solid oklch(1 0 0/.2);border-radius:.75rem;background:oklch(.245 .013 265);box-shadow:0 12px 32px oklch(0 0 0/.5)}
+.rdu-menue button{margin:0;padding:.55rem .75rem;border:0;border-radius:.5rem;background:none;color:oklch(.95 .005 265);font:500 .875rem/1.2 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;text-align:start;cursor:pointer}
+.rdu-menue button:hover,.rdu-menue button:focus-visible{background:oklch(.33 .016 265)}
+@media (max-width:480px){
+  #app.rdu-an>#connect{min-block-size:auto;margin:0}
+  #app>#rduebersicht{padding:0 1rem}
+  #rduebersicht .rdu-tab{padding-inline:.5rem}
+  #rduebersicht .rdu-suche{flex:1 1 8rem}
+  #rduebersicht .rdu-raster{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:480px){.rdu-zustand{white-space:normal}}
+@media (pointer:coarse){.rdu-stern,.rdu-mehr{inline-size:2.75rem;block-size:2.75rem}}
+@media (max-width:480px){body.rd-console #rdbar [data-rd="heften"]{display:none!important}}

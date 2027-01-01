@@ -1,0 +1,89 @@
+# A tag v<version> tests the image, pushes it to Docker Hub and creates the GitHub release.
+# "Run workflow" on a tag repeats the run for that tag.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: fardem/rustdesk-web
+
+jobs:
+  check:
+    if: github.repository == 'fardem/rustdesk-web'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Tag, example compose file, changelog and secret
+        env:
+          TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          [ "$GITHUB_REF_TYPE" = tag ] || { echo "::error::Start this on a tag, not on $GITHUB_REF_NAME"; exit 1; }
+          grep -qF "image: $IMAGE:$version" docker-compose.example.yml || { echo "::error::docker-compose.example.yml does not name $version"; exit 1; }
+          grep -qF "## [$version]" CHANGELOG.md || { echo "::error::CHANGELOG.md has no section [$version]"; exit 1; }
+          [ -n "$TOKEN" ] || { echo "::error::The secret DOCKERHUB_TOKEN is missing (Settings, Secrets and variables, Actions)"; exit 1; }
+
+  test:
+    needs: check
+    uses: ./.github/workflows/tests.yml
+
+  image:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-qemu-action@v4
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          username: fardem
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ${{ env.IMAGE }}
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+          labels: |
+            org.opencontainers.image.description=Web client for the free RustDesk server (independent project)
+            org.opencontainers.image.licenses=MIT AND AGPL-3.0-only
+      - uses: docker/build-push-action@v7
+        with:
+          context: rustdesk-web
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: VERSION=${{ steps.meta.outputs.version }}
+          cache-from: type=gha
+      - name: Test the published image
+        run: |
+          docker pull "$IMAGE:${GITHUB_REF_NAME#v}"
+          tests/smoke.sh "$IMAGE:${GITHUB_REF_NAME#v}"
+
+  release:
+    needs: image
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: GitHub release with the CHANGELOG.md section of this version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          awk -v head="## [$version]" 'index($0, head) == 1 {found = 1; next} /^## \[/ {found = 0} found' CHANGELOG.md > notes.md
+          printf '\nDocker image: `%s:%s` for linux/amd64 and linux/arm64.\n' "$IMAGE" "$version" >> notes.md
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release edit "$GITHUB_REF_NAME" --title "RustDesk Web $version" --notes-file notes.md
+          else
+            gh release create "$GITHUB_REF_NAME" --title "RustDesk Web $version" --notes-file notes.md --verify-tag
+          fi

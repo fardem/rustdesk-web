@@ -1,0 +1,8 @@
+# Runtime data and secrets: never commit
+/hbbs/
+/web-data/
+/web-daten/
+.env
+docker-compose.override.yml
+id_ed25519*
+/docker-compose.yml
