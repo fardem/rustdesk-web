@@ -10,7 +10,7 @@ The Docker image also contains:
 | Web client `rustdesk-web-selfhosted` | MIT, © 2026 elzuzu ([text](licenses/MIT-rustdesk-web-selfhosted.txt)) | <https://github.com/elzuzu/rustdesk-web-selfhosted>, commit in `rustdesk-web/Dockerfile` |
 | Compiled connection layer of the RustDesk web client V1 (`js/dist/`) | AGPL-3.0 ([text](licenses/AGPL-3.0.txt)) | <https://github.com/rustdesk/rustdesk>; origin of the compiled files and their checksum: `scripts/extract-assets.sh` and `assets/SHA256SUMS` in `rustdesk-web-selfhosted` |
 | ogv.js 1.8.6 with its codecs | licence files in `ogvjs-1.8.6/` inside the image | <https://github.com/bvibber/ogv.js> |
-| yuv-canvas 1.2.6 | MIT-style, © 2014-2016 Brion Vibber and others, text at the top of the file | <https://github.com/bvibber/yuv-canvas> |
+| yuv-canvas 1.2.6 | MIT, © 2014-2016 Brion Vibber, text at the top of the file | <https://github.com/bvibber/yuv-canvas> |
 | nginx, Alpine Linux, Python, OpenSSL | their own licences | <https://hub.docker.com/_/nginx> |
 
 What the browser runs is a work derived from the RustDesk client and as a whole under **AGPL-3.0**. All changes to it are in
