@@ -8,7 +8,7 @@ HBBR_HOST=${HBBR_HOST:-hbbr}
 
 fail() { echo "rustdesk-web ERROR: $*" >&2; exit 1; }
 # check NAME VALUE PATTERN: these values end up in configuration files
-check() { printf '%s' "$2" | grep -Eq "^$3\$" && [ "$(printf '%s' "$2" | wc -l)" = 0 ] || fail "$1 is not valid: '$2'"; }
+check() { [ "$(printf '%s\n' "$2" | wc -l)" = 1 ] && printf '%s\n' "$2" | grep -Eq "^$3\$" || fail "$1 is not valid: '$2'"; }
 
 [ -n "${WEB_DOMAIN:-}" ] || fail "WEB_DOMAIN is missing in the compose file."
 check WEB_DOMAIN "$WEB_DOMAIN" '[A-Za-z0-9.:-]+'
